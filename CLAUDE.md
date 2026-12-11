@@ -240,6 +240,24 @@ un bloqueo por repetida se trata distinto en la tanda y en `/nota`.
 Si la persona mandó su propia portada, no se busca: se pisaría igualmente unas
 líneas más abajo.
 
+### Homónimos en Wikidata: la IA elige la ficha (11/12/2026)
+
+`entidad.py` se quedaba con **la primera ficha** que Wikidata devolvía para el
+nombre, que es la más popular y no la de la nota. Ese día Edición se quejó de dos:
+«Un sismo en Vargas…» salió con **Vargas, un pueblo de Cantabria** (valle verde,
+montañas), y «CAF aprueba 20 millones…» con el logo de **CAF, la fábrica española
+de trenes**. Ahora `opciones()` trae hasta siete fichas con su descripción,
+`elegir()` le pregunta a la IA cuál es la de la nota (una sola llamada por
+pieza; solo vale un id de los ofrecidos) y, si ninguna, prueba una vez más con
+el nombre completo que propone. Si ninguna sirve, el nombre cuenta como
+**conocido sin imagen**: no se cae a buscar «Vargas» por texto en Commons.
+Además, `es_de_aqui()` ya no mira solo las banderas: un **sitio** (tiene
+coordenadas y no logo) tiene que ser del país de la nota.
+
+**Usar la foto del medio de origen con «derechos reservados»** se planteó ese
+mismo día y no se hizo: el crédito no es permiso, y «derechos reservados»
+significa justo que el dueño no lo da. Es decisión de la empresa, no del código.
+
 ## Los titulares van bien escritos (desde el 09/10/2026)
 
 Ortografía normal de frase: mayúscula inicial y en nombres propios, siglas como

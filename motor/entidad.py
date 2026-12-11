@@ -58,6 +58,7 @@ HUMANO = "Q5"
 
 IMAGEN, LOGO, BANDERA = "P18", "P154", "P41"
 PAIS = "P17"
+COORDENADAS = "P625"
 
 
 def _plano(s):
@@ -135,7 +136,9 @@ def para(titulo, lugares=None, resumen="", explicar=False):
     print("   [entidad] de quien/que habla: %s" % ", ".join(nombres))
 
     descartes = []
-    posibles, conocidas = candidatas(nombres, lugares)
+    posibles, conocidas = candidatas(nombres, lugares, titulo, resumen)
+    if conocidas is None:
+        return None, None
     for c in posibles:
         # A las que declara Wikidata no hay que exigirles que la ficha nombre a
         # la entidad: la ficha de Wikidata YA dice que esa es su imagen. A las
@@ -193,17 +196,99 @@ def de_quien_es_la_cuenta(usuario, red="instagram"):
     return None
 
 
-def buscar_ficha(nombre, idioma="es"):
-    """El identificador de Wikidata que mejor case con ese nombre, o None."""
-    d = _pedir({"action": "wbsearchentities", "search": nombre[:120],
-                "language": idioma, "uselang": idioma, "type": "item",
-                "limit": "5", "format": "json"})
-    for r in d.get("search") or []:
-        return r.get("id")
-    # Muchas empresas y mercancias solo estan catalogadas en ingles.
-    if idioma != "en":
-        return buscar_ficha(nombre, "en")
-    return None
+def opciones(nombre):
+    """Las fichas que Wikidata tiene con ese nombre, con su descripcion.
+
+    Hasta el 11/12/2026 esto devolvia SOLO LA PRIMERA, y la primera es la mas
+    popular, no la de la nota. Ese dia salieron dos portadas de otra cosa que
+    se llamaba igual:
+
+      «Un sismo en Vargas reavivó la alerta en la costa venezolana»
+          -> Vargas, localidad de Cantabria (España): un valle verde con
+             montañas, de portada de un terremoto venezolano
+      «CAF aprueba 20 millones de dólares para empresas en Venezuela»
+          -> Construcciones y Auxiliar de Ferrocarriles, fabrica española de
+             trenes, en vez del banco de desarrollo
+
+    Ninguna regla de codigo podia verlo: la ficha existia, tenia imagen libre y
+    se llamaba exactamente como lo pedido. Lo que la delata es la DESCRIPCION
+    («localidad de España», «empresa española»), y eso lo lee elegir().
+    """
+    salida = []
+    for idioma in ("es", "en"):
+        d = _pedir({"action": "wbsearchentities", "search": nombre[:120],
+                    "language": idioma, "uselang": idioma, "type": "item",
+                    "limit": "7", "format": "json"})
+        for r in d.get("search") or []:
+            if r.get("id"):
+                salida.append({"id": r["id"], "nombre": r.get("label") or "",
+                               "descripcion": r.get("description") or ""})
+        # Muchas empresas y mercancias solo estan catalogadas en ingles.
+        if salida:
+            break
+    return salida
+
+
+def elegir(titulo, resumen, por_nombre):
+    """De las fichas de cada nombre, cual es la de la noticia.
+
+    Recibe {nombre: [opciones]} y devuelve {nombre: {"id", "buscar"}}, o None
+    si no se pudo preguntar. "id" es una de las ofrecidas o None; "buscar" es
+    el nombre completo con que probar otra vez cuando ninguna era la buena
+    (en «Vargas» no sale el estado venezolano entre las siete primeras, y en
+    «CAF» no sale el banco).
+
+    Una sola pregunta por pieza, con todos los nombres juntos: la cuota de
+    Gemini se acaba a menudo y la portada no puede ser lo que la gaste.
+    """
+    from motor.ia import pedir_json
+
+    lista = []
+    for nombre, ops in por_nombre.items():
+        lista.append("«%s»:" % nombre)
+        for o in ops:
+            lista.append("   %s · %s · %s" % (o["id"], o["nombre"],
+                                             o["descripcion"] or "sin descripción"))
+        if not ops:
+            lista.append("   (Wikidata no tiene ninguna ficha con ese nombre)")
+    prompt = (
+        "Eres editor grafico de un medio de economia. Para la portada de esta "
+        "noticia hay que saber en Wikidata de quien o de que habla.\n\n"
+        "Para cada nombre te doy las fichas que tiene Wikidata con ese nombre. "
+        "Elige la que es LA DE ESTA NOTICIA, leyendo la descripcion. Un mismo "
+        "nombre puede ser de cosas muy distintas: 'Florida' es un estado de "
+        "EE. UU. y tambien una finca venezolana; 'Mercurio' es un planeta y un "
+        "metal; un apellido es de muchas personas.\n\n"
+        "Reglas:\n"
+        "- Si la noticia es de un pais, un lugar de OTRO pais no vale aunque se "
+        "llame igual.\n"
+        "- Ante la duda, null. Una portada de otra cosa es peor que ninguna.\n"
+        "- Si ninguna es la buena, pon id null y en \"buscar\" el nombre "
+        "completo con que la catalogaria una enciclopedia (sin siglas sueltas, "
+        "con el nombre oficial actual si cambio). Si tampoco lo sabes, "
+        "\"buscar\": null.\n\n"
+        'Devuelve solo JSON: {"<nombre>": {"id": "Q..." o null, "buscar": '
+        'null o "..."}} con una clave por nombre.\n\n'
+        "Titular: %s\n%s\n\nFichas:\n%s"
+        % (titulo, resumen[:300], "\n".join(lista)))
+
+    r = pedir_json(prompt, etiqueta="ficha", temperatura=0)
+    if not isinstance(r, dict):
+        return None
+    salida = {}
+    for nombre, ops in por_nombre.items():
+        v = r.get(nombre) or {}
+        if not isinstance(v, dict):
+            v = {}
+        ident = str(v.get("id") or "").strip()
+        # Solo vale una de las ofrecidas. Un identificador que el modelo saque
+        # de memoria no lo ha visto nadie, y es justo lo que se queria evitar.
+        if ident not in {o["id"] for o in ops}:
+            ident = None
+        otra = str(v.get("buscar") or "").strip()
+        salida[nombre] = {"id": ident,
+                          "buscar": otra if otra and otra != nombre else None}
+    return salida
 
 
 def _valor(reclamaciones, propiedad):
@@ -242,6 +327,10 @@ def ficha(identificador):
                    or (etiquetas.get("en") or {}).get("value") or ""),
         "nombre_en": (etiquetas.get("en") or {}).get("value") or "",
         "persona": HUMANO in _tipos(rec),
+        # Tiene coordenadas y no tiene logo: es un SITIO (un pueblo, un estado,
+        # una plaza). Ver es_de_aqui(). El logo excluye a las empresas que
+        # declaran las coordenadas de su sede.
+        "lugar": bool(rec.get(COORDENADAS)) and not rec.get(LOGO),
         # De que pais es. Solo se mira en las entidades con bandera; ver
         # es_de_aqui().
         "pais_id": _valor(rec, PAIS),
@@ -270,12 +359,17 @@ def es_de_aqui(f, lugares):
     ser su bandera. Una bandera equivocada no es una imprecision: le dice al
     lector que la noticia es de otro pais.
 
-    Solo se comprueba en las entidades CON BANDERA, es decir paises y regiones.
+    Se comprueba en las entidades CON BANDERA, es decir paises y regiones, y
+    desde el 11/12/2026 tambien en los SITIOS (las que tienen coordenadas): el
+    pueblo cantabro de Vargas no tiene bandera en Wikidata, asi que pasaba
+    como portada de un sismo en el estado Vargas. Un sitio es de su pais igual
+    que una bandera.
+
     Una empresa o una persona de otro pais no tiene nada de raro -Nvidia es
     estadounidense y puede protagonizar una nota venezolana-, y aplicarles esta
     regla dejaria fuera media portada legitima.
     """
-    if not f[BANDERA] or not lugares:
+    if not (f[BANDERA] or f.get("lugar")) or not lugares:
         return True
     quiero = {_plano(x) for x in lugares}
     if _plano(f["nombre"]) in quiero or _plano(f["nombre_en"]) in quiero:
@@ -324,11 +418,48 @@ def archivos_de(f, con_bandera=True):
     return [x for x in (f[LOGO], f[BANDERA], f[IMAGEN]) if x]
 
 
-def resolver(nombres, lugares=None):
+def identificar(nombres, titulo="", resumen=""):
+    """{nombre: identificador o None}, o None si no se pudo preguntar a la IA.
+
+    Primero se ofrecen las fichas que salen con el nombre tal cual. Si para
+    alguno ninguna era la buena, se busca UNA vez mas con el nombre completo
+    que propuso el modelo, y se vuelve a preguntar solo por esos.
+    """
+    ofrecidas = {n: opciones(n) for n in nombres}
+    hay = {n: ops for n, ops in ofrecidas.items() if ops}
+    if not hay:
+        return {n: None for n in nombres}
+    eleccion = elegir(titulo, resumen, hay)
+    if eleccion is None:
+        return None
+    salida = {n: (eleccion.get(n) or {}).get("id") for n in nombres}
+
+    otra_vez = {}
+    for n in nombres:
+        otra = (eleccion.get(n) or {}).get("buscar")
+        if not salida[n] and otra:
+            ops = opciones(otra)
+            if ops:
+                otra_vez[otra] = (n, ops)
+    if otra_vez:
+        print("   [entidad] ninguna ficha era la de la nota; pruebo con: %s"
+              % ", ".join(otra_vez))
+        segunda = elegir(titulo, resumen,
+                         {otra: ops for otra, (n, ops) in otra_vez.items()})
+        for otra, (n, ops) in otra_vez.items():
+            salida[n] = ((segunda or {}).get(otra) or {}).get("id")
+    return salida
+
+
+def resolver(nombres, lugares=None, titulo="", resumen=""):
     """De los nombres propuestos, las fichas que Wikidata si conoce.
 
     Se conserva el ORDEN en que llegan: quien propone los nombres los da de mas
     a menos protagonista, y la portada tiene que ser del protagonista.
+
+    Devuelve (fichas, conocidas). conocidas es None si no se pudo preguntar a
+    la IA cual de las fichas era: es la misma averia que «no pude preguntar de
+    quien habla», y foto.para() la trata igual, sin portada.
     """
     fichas, conocidas = [], []
     # ¿Es el pais el unico asunto de la pieza? Si el titular nombra algo mas
@@ -336,12 +467,21 @@ def resolver(nombres, lugares=None):
     # portada. Ver archivos_de().
     utiles = [n for n in nombres[:4] if n and len(n) >= 3]
     con_bandera = len(utiles) == 1
-    for n in nombres[:4]:
-        if not n or len(n) < 3:
-            continue
-        ident = buscar_ficha(n)
+    elegidos = identificar(utiles, titulo, resumen)
+    if elegidos is None:
+        print("   [entidad] no pude preguntar cuál de las fichas es la de la "
+              "nota (sin IA)")
+        return [], None
+    for n in utiles:
+        ident = elegidos.get(n)
         if not ident:
-            print("   [entidad] Wikidata no conoce a '%s': sin foto por aqui" % n)
+            # SE APUNTA COMO CONOCIDA. Se sabe de que habla la nota y se sabe
+            # que la ficha que tiene Wikidata con ese nombre es de otra cosa.
+            # Si no se apuntara, foto.para() caeria a buscar «Vargas» por
+            # texto en Commons, que es justo como se llega al pueblo cantabro.
+            print("   [entidad] ninguna ficha de '%s' es la de la nota: sin "
+                  "foto por aqui" % n)
+            conocidas.append(n)
             continue
         f = ficha(ident)
         if not f:
@@ -363,14 +503,16 @@ def resolver(nombres, lugares=None):
     return fichas, conocidas
 
 
-def candidatas(nombres, lugares=None):
+def candidatas(nombres, lugares=None, titulo="", resumen=""):
     """Las imagenes de esas entidades, ya con licencia y medidas de Commons."""
     sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent.parent))
     from buscar_foto import buscar, credito
     from buscar_foto import fichas as fichas_commons
 
     salida = []
-    fichas_utiles, conocidas = resolver(nombres, lugares)
+    fichas_utiles, conocidas = resolver(nombres, lugares, titulo, resumen)
+    if conocidas is None:
+        return [], None
     for f in fichas_utiles:
         archivos = archivos_de(f, f["con_bandera"])
         # HAY QUE REORDENAR. fichas_commons() pide todos los archivos en una
