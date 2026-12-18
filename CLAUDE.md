@@ -614,6 +614,36 @@ delante. Mismo número de fallos, distinto tipo: a 0.36 eran 2 bloqueos de más 
 borra; una noticia tirada en silencio no la echa nadie de menos, que es
 justamente lo que la hace cara.
 
+## Lo que pidió la auditoría SEO de Jungle (18/12/2026)
+
+La presentación de Jungle («Estrategia SEO/GEO & Playbook 2027») mezcla dos
+sistemas: las láminas de «Prompts 1.1, 1.4, 1.7 / Claude Haiku / Cloudflare AI
+Gateway» son **el sistema de Ramón** (Última hora y noticias propias), no este
+bot. De lo que sí era de este bot se cambió:
+
+- **Titular de 50 a 65 caracteres** (antes 70): lo que Google enseña en el móvil
+  sin cortar. Si el modelo se pasa y una de las cuatro opciones cabe, el
+  redactor la sube a titular (`redactor.LARGO_TITULAR`).
+- **La fuente en la primera frase.** Lo pide `10-noticia.md`; el auditor avisa
+  con `fuente-tardia` (aviso, no bloqueo). De paso, `sin-atribucion` ya no exige
+  el lema del medio: «AlbertoNews», no «AlbertoNews - Periodismo sin censura».
+- **Siglas desarrolladas la primera vez**, con `motor/glosario.py`. Lo pide el
+  prompt y lo asegura el código. Al glosario de Jungle se le corrigieron CEPAL
+  («y el Caribe») y SENIAT («Administración», no «Adm.»).
+- **«Lo esencial»**: tres viñetas (`lo_esencial`) arriba de cada noticia, como
+  `<h2>` y `<ul>` al principio del cuerpo. El auditor revisa sus cifras.
+  **Pendiente con Ramón**: confirmar que el panel no limpia `<ul>`; si lo hace,
+  `subir.py` lo delata al comparar el contenido devuelto.
+- **Bajada de 125 a 220 caracteres**: es la meta descripción que enseña Google.
+- **Fotos de 1.200 px** como mínimo (antes 1.000), por Google Discover.
+- **Lugares: todos los del sitio** (`clasificar.PAISES_SITIO`). La tabla vieja
+  tenía 27 países, y por eso salían piezas «sin lugar» (167 de 1.142 en la
+  auditoría): España, Japón o Europa no casaban con nada.
+- **Dos enlaces a piezas nuestras** al final («Lee también»). El código arma
+  12 candidatas del mismo tema y la IA elige o dice que ninguna: con el parecido
+  de palabras solo, «PDVSA eleva sus exportaciones» enlazaba a «Grupo LETI eleva
+  sus exportaciones de medicamentos».
+
 ## Reglas de oro (no negociables)
 
 1. **Ninguna cifra que no esté en el expediente.** Ni redondeada, ni estimada. El

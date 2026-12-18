@@ -196,6 +196,19 @@ frases había cuatro fórmulas sobre *el acto de hablar*: «se refirió a»,
 —no se toca esa regla— pero se atribuye con un verbo y se sigue; no se dedica
 una oración a presentar que alguien va a decir algo.
 
+**Y la atribución va en la PRIMERA frase, no más abajo.** Si la noticia sale
+de un medio o de una institución, la primera oración la nombra: «…, informó
+Bloomberg Línea.», «…, según el BCV.». La línea «Sacado de» que el código pone
+al pie complementa, pero **nunca sustituye** la atribución de la primera frase.
+Es lo que Google y los buscadores con IA leen para saber de dónde sale el dato
+(auditoría SEO de diciembre de 2026).
+
+> ❌ «El cacao venezolano consolidó un alza del 18 % en sus envíos a EE. UU.
+> durante el último trimestre.» (y «Fuente: Bloomberg» al pie)
+>
+> ✅ «Los envíos de cacao venezolano a EE. UU. crecieron 18 % en el último
+> trimestre, según Bloomberg.»
+
 Fuera de la primera frase: «se refirió a», «durante sus declaraciones», «en ese
 sentido», «cabe destacar», «es importante señalar».
 
@@ -215,18 +228,26 @@ algunos de los debates centrales», «es un tema de amplio interés».
 
 ## Estructura y formato de entrega
 
-1. **Título** (`titulo`): un hecho, hasta 70 caracteres. Ver `00-base.md`.
+1. **Título** (`titulo`): un hecho, entre 50 y 65 caracteres. Ver `00-base.md`.
 2. **Cuatro opciones más de titular** (`titulos_alternativos`): con las mismas
    reglas que el título y **ángulos distintos** (la cifra, la consecuencia, el
    protagonista, el contexto), no el mismo titular con otras palabras. Ninguna
    puede afirmar algo que el cuerpo no sostenga: cualquiera puede acabar
    publicada.
-3. **Bajada** (`bajada`): una o dos frases, hasta 220 caracteres, que completan
-   el titular con lo que no cabe en él. No copia la entrada.
-4. **Cuerpo** (`cuerpo`): entrada, desarrollo y cierre, con su fecha de
+3. **Bajada** (`bajada`): una o dos frases, entre 125 y 220 caracteres, que
+   completan el titular con lo que no cabe en él: el dato duro, quién, dónde y
+   la fuente. No copia la entrada. Es lo que Google enseña debajo del título.
+4. **Lo esencial** (`lo_esencial`): **tres** viñetas de menos de 110 caracteres
+   cada una, con los tres datos duros de la noticia: cifra, fecha y de quién
+   es. Van arriba de la pieza y son lo que citan Google y los buscadores con
+   IA, así que **cada viñeta se sostiene sola** y lleva su fuente:
+   > • El BCV fijó el dólar oficial en 52,3 bolívares el 15 de diciembre.
+   > • La cifra supera en 4 % la de la semana anterior, según el BCV.
+   Solo datos del paquete. Nada de opinión ni de contexto general.
+5. **Cuerpo** (`cuerpo`): entrada, desarrollo y cierre, con su fecha de
    ocurrencia y su atribución.
-5. **Datos complementarios** (`complementarios`): ver arriba.
-6. **Lo que faltó** (`faltantes`): lo que habría que verificar o conseguir.
+6. **Datos complementarios** (`complementarios`): ver arriba.
+7. **Lo que faltó** (`faltantes`): lo que habría que verificar o conseguir.
 
 La sección, la fecha, la lista de fuentes con sus enlaces y la línea
 `Sacado de:` las pone el código: no las escribas.
@@ -241,5 +262,6 @@ Extensión máxima: dos páginas.
 - `tipo`: `Noticia`.
 - `titulos_alternativos`: lista de **cuatro** titulares.
 - `bajada`: texto.
+- `lo_esencial`: lista de **tres** textos, sin la viñeta delante.
 - `complementarios`: lista de `{"dato": "…", "fuente_id": "f3"}`, un objeto por
   dato complementario que escribiste en el cuerpo. Vacía si no usaste ninguno.

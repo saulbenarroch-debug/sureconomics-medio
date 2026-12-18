@@ -17,7 +17,7 @@ import re
 import pathlib
 from datetime import date
 
-from motor import auditor, ia
+from motor import auditor, glosario, ia
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 
@@ -41,6 +41,11 @@ def _leer(*partes):
     return (RAIZ.joinpath(*partes)).read_text(encoding="utf-8")
 
 
+# Lo que Google enseña de un titular en el movil sin cortarlo. Auditoria SEO
+# de Jungle, diciembre de 2026. armar_carga.py avisa con la misma cifra.
+LARGO_TITULAR = 65
+
+
 def construir_prompt(tipo, paquete, autor=None, encargo=""):
     """Ensambla perfil + prompt base + prompt del tipo + paquete de datos."""
     if tipo not in PROMPTS:
@@ -53,6 +58,10 @@ def construir_prompt(tipo, paquete, autor=None, encargo=""):
         _leer("prompts", "00-base.md"),
         f"=== REGLAS DEL TIPO: {tipo} ===",
         _leer("prompts", PROMPTS[tipo]),
+        "=== GLOSARIO DE SIGLAS ===",
+        "La PRIMERA vez que aparezca una de estas siglas en el cuerpo, escribe "
+        "el nombre completo y la sigla entre paréntesis; después, solo la "
+        "sigla. En el título, solo la sigla.\n" + glosario.para_el_prompt(),
         "=== PAQUETE DE DATOS ===",
         paquete.a_json(),
     ]
@@ -231,6 +240,40 @@ def redactar(tipo, paquete, autor=None, encargo="", critica=None):
         pieza["titulo"] = mayuscula_inicial(t)
 
     _formato_de_entrega(pieza, paquete)
+
+    # EL TITULAR QUE NO CABE SE CAMBIA POR UNA OPCION QUE SI. Google enseña en
+    # el movil unos 65 caracteres y corta el resto con puntos suspensivos
+    # (auditoria SEO de Jungle, 18/12/2026). Las cuatro opciones cumplen las
+    # mismas reglas que el titular y el auditor las revisa igual, asi que
+    # usar una no rebaja nada; el titular largo pasa a ser una opcion mas.
+    t = pieza.get("titulo") or ""
+    if len(t) > LARGO_TITULAR:
+        cabe = [o for o in pieza.get("titulos_alternativos") or []
+                if 40 <= len(o) <= LARGO_TITULAR]
+        if cabe:
+            pieza["titulos_alternativos"] = [t] + [
+                o for o in pieza["titulos_alternativos"] if o != cabe[0]]
+            pieza["titulo"] = cabe[0]
+            print("   [titular] %d caracteres; uso la opción de %d: %s"
+                  % (len(t), len(cabe[0]), cabe[0]))
+
+    # LAS SIGLAS, DESARROLLADAS LA PRIMERA VEZ. El prompt lo pide; esto lo
+    # asegura. Solo en el cuerpo: en el titular la sigla va sola.
+    pieza["cuerpo"] = glosario.desarrollar(pieza.get("cuerpo") or "")
+
+    # «LO ESENCIAL»: tres viñetas con los datos duros, arriba de la noticia.
+    # Lo pidio la auditoria SEO para que Google y los buscadores con IA tengan
+    # un resumen que citar. Solo en la noticia; el auditor revisa sus cifras
+    # como las del cuerpo (ver auditor._texto_de).
+    if pieza.get("tipo") == "Noticia":
+        vinetas = []
+        for v in pieza.get("lo_esencial") or []:
+            v = re.sub(r"^[\s•\-*·]+", "", str(v)).strip()
+            if v:
+                vinetas.append(v)
+        pieza["lo_esencial"] = vinetas[:3]
+    else:
+        pieza.pop("lo_esencial", None)
 
     # Ultimo paso, sobre TODO lo que sale publicado: fuera los guiones largos.
     # Y los nombres que van siempre igual (PDVSA): motor/borrador.SIEMPRE_ASI.

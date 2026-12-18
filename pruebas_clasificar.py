@@ -36,7 +36,8 @@ CASOS = [
      "El indice de precios al consumo subio. El IPC adelantado confirma la "
      "aceleracion del crecimiento economico.",
      "[Noticia] [Europa] [España] [Economía]",
-     "Macroeconomía", []),
+     # Hasta el 18/12/2026 esto daba [] porque el sitio no tenia España.
+     "Macroeconomía", ["España"]),
 
     ("LA MOROSIDAD EN EL CREDITO LIBRE ALCANZA UN RECORD EN BRASIL",
      "El atraso de las familias llega al 7,8 % segun el Banco Central. La "
@@ -48,7 +49,7 @@ CASOS = [
      "Empresas de tecnologia firmaron una carta sobre ciberseguridad frente a "
      "la inteligencia artificial.",
      "[Noticia] [Mundo] [Economía]",
-     "Tecnología y Pagos", []),
+     "Tecnología y Pagos", ["Mundo"]),
 
     ("EL LABERINTO DE LAS LICENCIAS DE LA OFAC EN EL TABLERO ENERGETICO",
      "La OFAC enmendo ocho licencias generales. Las sanciones condicionan la "
@@ -67,13 +68,13 @@ CASOS = [
      "El desastre impacto el paso fronterizo y el flujo de mercancias. Las "
      "cadenas de suministro y el transporte de bienes quedaron interrumpidos.",
      "[Noticia] [Asia] [China] [Economía]",
-     ("Comercio Exterior", "Transporte"), ["China"]),
+     ("Comercio Exterior", "Transporte"), ["China", "Nepal"]),
 
     ("EE. UU. DISPARA LA VENTA DE COMBUSTIBLE DE AVIACION A ESPAÑA",
      "Estados Unidos incremento las exportaciones de queroseno. La tension en "
      "el estrecho de Ormuz altera las cadenas logisticas.",
      "[Noticia] [Mundo] [Economía]",
-     "Energía y Minería", ["EE. UU."]),
+     "Energía y Minería", ["EE. UU.", "España"]),
 ]
 
 
@@ -105,6 +106,14 @@ def main():
     revisar("Energía y Minería" not in clasificar.temas(
         "LA MOROSIDAD BANCARIA SUBE", "La morosidad del credito aumenta."),
         "'morosidad' no cuenta como 'oro'")
+    revisar(clasificar.lugares("", "PAPÚA NUEVA GUINEA ELEVA SUS EXPORTACIONES") == ["Papúa Nueva Guinea"],
+            "'Papúa Nueva Guinea' no cuenta tambien como Guinea")
+    revisar(clasificar.lugares("", "GEORGIA APRUEBA UN PLAN FISCAL") == [],
+            "'Georgia' en un titular no se da por el pais")
+    revisar(clasificar.lugares("", "EL BCV SUBE EL ENCAJE LEGAL") == ["Venezuela"],
+            "el BCV dice Venezuela aunque no la nombre")
+    revisar(clasificar.lugares("", "LA EUROZONA ESQUIVA LA RECESION") == ["Europa"],
+            "la eurozona va a Europa")
     revisar("Macroeconomía" == clasificar.temas("SIN PALABRAS CLAVE", "Texto neutro.")[0],
             "una pieza sin coincidencias cae en Macroeconomía y no se queda sin tema")
 

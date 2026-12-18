@@ -20,7 +20,9 @@ LAS REGLAS, Y DE DONDE SALE CADA UNA
    acreditar una CC BY no es un descuido de estilo: incumple la licencia.
 2. Apaisada. El 28/08/2026 subimos una de 1494x2056 y se recortaba mal en
    portada.
-3. Al menos 1000 px de ancho. Por debajo se ve blanda en la apertura.
+3. Al menos 1200 px de ancho. Por debajo se ve blanda en la apertura, y Google
+   Discover no enseña la imagen grande (auditoria SEO de Jungle, 18/12/2026;
+   hasta ese dia eran 1000).
 4. Nada de capturas. Ese mismo dia una candidata perfecta del puesto fronterizo
    de Gyirong resulto ser una captura de un video de YouTube de un medio
    estatal: licencia CC BY sobre el papel, procedencia turbia en la practica.
@@ -36,7 +38,7 @@ import unicodedata
 AQUI = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(AQUI))
 
-ANCHO_MINIMO = 1000
+ANCHO_MINIMO = 1200
 
 SOSPECHOSAS = re.compile(
     r"screenshot|captura|screen.?shot|thumbnail|logo|poster|cartel|"

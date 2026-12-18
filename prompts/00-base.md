@@ -168,7 +168,12 @@ Eliges **exactamente uno** de cada eje. Si ninguno encaja, no inventes: dilo en
 
 ## Título
 
-**Un hecho, hasta 70 caracteres.** No un resumen de la pieza: el hecho.
+**Un hecho, entre 50 y 65 caracteres.** No un resumen de la pieza: el hecho.
+
+Los 65 no son de estilo: es lo que Google enseña en el móvil sin cortar con
+puntos suspensivos (auditoría SEO de diciembre de 2026). **Lo clave va en las
+primeras cuatro palabras**, y el sujeto económico delante: «PDVSA eleva…», «El
+BCV ajusta…».
 
 **Bien escrito, NUNCA entero en mayúsculas.** Ortografía normal de una frase:
 mayúscula en la primera letra y en los nombres propios, el resto en minúscula,
@@ -226,6 +231,18 @@ ningún adjetivo de relleno. Estos dos son de la casa y funcionan:
 
 > ✅ La cita del año: Delcy Rodríguez y Donald Trump
 > ✅ Laser Airlines vuelve a despegar desde Maiquetía
+
+## Siglas: la primera vez, desarrolladas
+
+La primera vez que una sigla aparece en el cuerpo va el nombre completo con la
+sigla entre paréntesis; después, solo la sigla:
+
+> ✅ «El Banco Central de Venezuela (BCV) subió la tasa… El BCV no precisó…»
+> ❌ «El BCV subió la tasa…» (un lector nuevo no sabe qué es)
+
+Vale para las del glosario que recibes más abajo y para cualquier otra que un
+lector de fuera no conozca (SUDEBAN, IGTF, OFAC). Las universales (PIB, IVA,
+EE. UU.) van solas. **En el título, la sigla sola**: no hay sitio.
 
 ## No metas una cifra donde basta una frase
 
@@ -331,11 +348,12 @@ Devuelves **solo** este objeto, sin texto alrededor:
   "faltantes": [],
   "titulos_alternativos": [],
   "bajada": "",
+  "lo_esencial": [],
   "complementarios": []
 }
 ```
 
-`titulos_alternativos`, `bajada` y `complementarios` los usa la noticia (ver
+`titulos_alternativos`, `bajada`, `lo_esencial` y `complementarios` los usa la noticia (ver
 `10-noticia.md`); en los demás tipos van vacíos salvo que tu prompt los pida.
 
 `cifras_usadas` lista las **claves** del paquete que aparecen en tu texto. El

@@ -132,6 +132,14 @@ def desmontar(ruta, con_intertitulos):
         if s == "Resumen":
             crudo.append(("__RESUMEN__", ""))
             continue
+        # «Lo esencial» y sus viñetas (motor/producir.texto_legible): van al
+        # principio del cuerpo como intertitulo y lista, en todos los formatos.
+        if s == "Lo esencial":
+            crudo.append(("h2", s))
+            continue
+        if s.startswith("• "):
+            crudo.append(("li", s[2:].strip()))
+            continue
         crudo.append(("h2" if con_intertitulos and es_intertitulo(s) else "p", s))
 
     # El rotulo «Resumen» pertenece al formato, no al texto: lo que va debajo es
@@ -147,10 +155,12 @@ def desmontar(ruta, con_intertitulos):
         esperando = False
         partes.append((clase, s))
 
-    if not resumen and partes:
+    parrafos = [p for p in partes if p[0] == "p"]
+    if not resumen and parrafos:
         # En una noticia la entradilla es la primera frase, que ya esta escrita.
-        # No se inventa nada.
-        primera = partes[0][1]
+        # No se inventa nada. Del primer PARRAFO: delante puede ir el rotulo de
+        # «Lo esencial» y sus viñetas.
+        primera = parrafos[0][1]
         corte = primera.find(". ")
         resumen = primera[:corte + 1] if corte > 60 else primera
     return cabecera, titulo, resumen, partes, fuentes, firma
@@ -159,6 +169,93 @@ def desmontar(ruta, con_intertitulos):
 def formato_de(cabecera):
     etiqueta = cabecera.split("]")[0].replace("[", "").strip().lower()
     return FORMATOS.get(etiqueta, "noticia")
+
+
+def a_html(partes):
+    """Las partes del cuerpo en HTML. Las viñetas seguidas forman una lista."""
+    html, en_lista = [], False
+    for clase, s in partes:
+        if clase == "li":
+            if not en_lista:
+                html.append("<ul>")
+                en_lista = True
+            html.append("<li>%s</li>" % escapar(s))
+            continue
+        if en_lista:
+            html.append("</ul>")
+            en_lista = False
+        html.append("<%s>%s</%s>" % (clase, escapar(s), clase))
+    if en_lista:
+        html.append("</ul>")
+    return "".join(html)
+
+
+# ENLACES A PIEZAS NUESTRAS, para que la noticia no sea un callejon sin salida.
+# Lo pidio la auditoria SEO de Jungle (diciembre de 2026): cada pieza enlaza a
+# dos relacionadas, con el titular como texto del enlace y la URL limpia, sin
+# parametros. Las paginas pilar y los informes, que la misma auditoria pide
+# enlazar tambien, todavia no existen.
+#
+# LO DECIDE LA IA SOBRE UNA LISTA CORTA, no el parecido de palabras. Probado el
+# 18/12/2026 con el parecido solo: para «PDVSA eleva sus exportaciones de
+# crudo» proponia «Grupo LETI eleva 42 % sus exportaciones de medicamentos»,
+# porque compartian «eleva» y «exportaciones». Un enlace que no tiene que ver
+# es ruido para el lector y para Google. El codigo arma la lista (mismo tema o
+# palabras en comun, nunca el mismo hecho) y el modelo elige o dice que
+# ninguna. Si no responde, no hay enlaces: no pasa nada.
+SITIO = "https://www.sureconomics.com/"
+CANDIDATAS = 12
+
+
+def relacionadas(titulo, temas_pieza, catalogo, peso=None, n=2):
+    """Hasta n piezas publicadas que un lector de esta querria leer despues."""
+    from motor.ia import pedir_json
+
+    principal = temas_pieza[0] if temas_pieza else None
+    puntuadas = []
+    for orden, c in enumerate(catalogo or []):
+        t, slug = (c.get("titulo") or "").strip(), (c.get("slug") or "").strip()
+        # Los titulares viejos, enteros en mayusculas, no se enlazan: un
+        # enlace en mayusculas dentro de la pieza grita.
+        if not t or not slug or t.isupper():
+            continue
+        s = memoria.parecido(titulo, t, peso)
+        if s >= memoria.UMBRAL:
+            continue  # es el mismo hecho: eso lo trata la memoria, no un enlace
+        mismo_tema = clasificar.temas(t, "")[0] == principal
+        if s > 0 or mismo_tema:
+            # A igualdad, la mas reciente: el catalogo viene de nuevo a viejo.
+            puntuadas.append((s + (0.1 if mismo_tema else 0), -orden, t, slug))
+    puntuadas.sort(reverse=True)
+    lista = puntuadas[:CANDIDATAS]
+    if not lista:
+        return []
+
+    prompt = (
+        "Eres editor de un medio de economía. Te doy el titular de una noticia "
+        "nueva y una lista numerada de piezas que ya publicamos.\n\n"
+        "Elige como máximo %d que un lector de la nueva querría leer después "
+        "porque tratan del MISMO asunto o de su antecedente directo: la misma "
+        "empresa, el mismo mercado, la misma política, el mismo conflicto.\n"
+        "No basta con compartir una palabra («eleva», «exportaciones») ni el "
+        "país. Ante la duda, no la elijas: un enlace que no tiene que ver es "
+        "peor que ninguno. Si ninguna sirve, devuelve la lista vacía.\n\n"
+        'Devuelve solo JSON: {"elegidas": [números]}\n\n'
+        "Noticia nueva: %s\n\nPublicadas:\n%s"
+        % (n, titulo, "\n".join("%d. %s" % (i, x[2])
+                                for i, x in enumerate(lista, 1))))
+    r = pedir_json(prompt, etiqueta="enlaces", temperatura=0)
+    if not isinstance(r, dict):
+        return []
+    salida = []
+    for i in r.get("elegidas") or []:
+        try:
+            _, _, t, slug = lista[int(i) - 1]
+        except (ValueError, TypeError, IndexError):
+            continue
+        if slug not in [e["slug"] for e in salida]:
+            salida.append({"titulo": t, "slug": slug, "url": SITIO + slug})
+    return salida[:n]
 
 
 def escapar(s):
@@ -274,7 +371,14 @@ def main():
         if args.con_foto and not bloqueada:
             elegida = buscador.para(titulo, lugares, temas[0], explicar=True)
 
-        cuerpo = "".join("<%s>%s</%s>" % (c, escapar(s), c) for c, s in partes)
+        cuerpo = a_html(partes)
+        enlaces = [] if repetida else relacionadas(titulo, temas, catalogo, peso)
+        if enlaces:
+            cuerpo += ("<p><strong>Lee también</strong></p><ul>"
+                       + "".join('<li><a href="%s">%s</a></li>'
+                                 % (escapar(e["url"]), escapar(e["titulo"]))
+                                 for e in enlaces)
+                       + "</ul>")
         if elegida:
             cuerpo += "<p><em>" + escapar(elegida["credito"]) + "</em></p>"
 
@@ -305,15 +409,20 @@ def main():
         # encima de 80, casi siempre por colgarle al hecho su circunstancia
         # ("...EN MEDIO DE CAMBIOS POLITICOS"). Un titular de portada se lee
         # bien hasta unos 70, y eso es lo que pide ahora prompts/00-base.md.
+        # Desde el 18/12/2026 son 65: lo que Google enseña en el movil sin
+        # cortar, segun la auditoria SEO de Jungle.
         #
         # AVISA, NO BLOQUEA. Un titular largo es un titular mejorable, no una
         # pieza falsa: bloquear por estilo seria darle al auditor un trabajo que
         # no es el suyo. Se enseña para que Edicion lo vea al revisar y para que
         # se pueda comprobar si el prompt nuevo funciona.
-        if len(titulo) > 70:
-            print("     [estilo] titular de %d caracteres (se pide <= 70); "
+        if len(titulo) > 65:
+            print("     [estilo] titular de %d caracteres (se pide <= 65); "
                   "suele sobrar la circunstancia del final" % len(titulo))
-        print("     lugares: %s" % (", ".join(lugares) or "(ninguno)"))
+        print("     lugares: %s" % (", ".join(lugares) or
+                                     "(NINGUNO: ponlo en el panel antes de publicar)"))
+        for e in enlaces:
+            print("     enlace: %s" % e["titulo"][:80])
         if elegida:
             print("     foto: %s (%sx%s) [%s]" % (
                 elegida["titulo"][:40], elegida["ancho"], elegida["alto"],

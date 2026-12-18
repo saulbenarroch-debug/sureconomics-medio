@@ -149,6 +149,9 @@ def _texto_de(pieza):
     partes = [str(pieza.get(c, "") or "") for c in
               ("titulo", "bajada", "cuerpo", "bloque_sureconomics")]
     partes += [t for t in pieza.get("titulos_alternativos") or [] if isinstance(t, str)]
+    # «Lo esencial» se publica arriba de la noticia y es lo que citan los
+    # buscadores con IA: una cifra inventada ahi es la peor de todas.
+    partes += [t for t in pieza.get("lo_esencial") or [] if isinstance(t, str)]
     return "\n".join(partes)
 
 
@@ -247,6 +250,15 @@ def _redondeo_de(token, crudos):
     return mejor[0] if mejor else None
 
 
+def primera_frase(cuerpo):
+    """La primera oracion del cuerpo. «EE. UU.» no corta la frase."""
+    texto = (cuerpo or "").strip().split("\n")[0]
+    protegido = texto.replace("EE. UU.", "\x01")
+    m = re.search(r"[.!?](?:»|\")?\s+(?=[A-ZÁÉÍÓÚÑ«¿¡\"])", protegido)
+    corte = protegido[:m.end()] if m else protegido
+    return corte.replace("\x01", "EE. UU.").strip()
+
+
 def _partes_del_nombre(institucion):
     """Trocea el nombre de una fuente en las instituciones que hay que nombrar.
 
@@ -257,6 +269,11 @@ def _partes_del_nombre(institucion):
     coma y por 'via': cada trozo es una institucion distinta a la que hay que
     dar credito por separado.
     """
+    # Lo de despues del guion es el lema, no el nombre: el expediente guarda
+    # «AlbertoNews - Periodismo sin censura» y exigir la cadena entera hacia
+    # escribir al modelo «el reporte de AlbertoNews - Periodismo sin censura
+    # indica», que es como suena un formulario (10/12/2026).
+    institucion = re.split(r"\s[-|–]\s", institucion)[0]
     limpio = re.sub(r"\([^)]*\)", " ", institucion)
     trozos = re.split(r",|\bv[ií]a\b", limpio, flags=re.IGNORECASE)
     return [t.strip(" .-") for t in trozos if len(t.strip(" .-")) > 3]
@@ -673,6 +690,26 @@ def auditar(pieza, paquete, encargo=""):
                 h.append(Hallazgo("bloqueo", "sin-sacado-de",
                                   "falta la linea «Sacado de: <medio>, <fecha> · "
                                   "<enlace>» al cierre de la pieza"))
+
+            # EL MEDIO DE LA NOTICIA, EN LA PRIMERA FRASE. Auditoria SEO de
+            # Jungle, diciembre de 2026: la fuente salia como etiqueta al pie y
+            # no en la primera oracion, que es lo que leen Google y los
+            # buscadores con IA para saber de donde sale el dato. AVISA Y NO
+            # BLOQUEA: nombrada mas abajo la pieza sigue siendo honesta, solo
+            # peor para buscadores, y eso lo corrige Edicion en un minuto.
+            #
+            # Del nombre solo cuenta lo de antes del guion: el expediente
+            # guarda «AlbertoNews - Periodismo sin censura» y la prosa dice,
+            # con razon, «AlbertoNews».
+            if tipo == "Noticia" and paquete.fuentes:
+                primera = primera_frase(pieza.get("cuerpo") or "")
+                corto = re.split(r"\s[-|–]\s", paquete.fuentes[0].institucion)[0]
+                if not all(_pelado(p) in _pelado(primera)
+                           for p in _partes_del_nombre(corto) or [corto]):
+                    h.append(Hallazgo("aviso", "fuente-tardia",
+                                      f"la primera frase no nombra a {corto}: "
+                                      f"la fuente va en la primera oración "
+                                      f"(«…, según {corto}»)"))
         elif "redirector de Google News" in aviso:
             h.append(Hallazgo("bloqueo", "enlace-redirector",
                               "el enlace de la fuente es un redirector de Google "

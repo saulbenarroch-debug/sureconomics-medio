@@ -60,6 +60,10 @@ def texto_legible(pieza):
     # al campo resumen del panel, no al cuerpo.
     if pieza.get("bajada"):
         lineas += ["", "Resumen", pieza["bajada"]]
+    # Las viñetas van bajo su rotulo y con «• » delante: armar_carga las
+    # reconoce y las sube como lista al principio del cuerpo.
+    if pieza.get("lo_esencial"):
+        lineas += ["", "Lo esencial"] + ["• " + v for v in pieza["lo_esencial"]]
     lineas += ["", pieza.get("cuerpo", "")]
     bloque = (pieza.get("bloque_sureconomics") or "").strip()
     if bloque:
